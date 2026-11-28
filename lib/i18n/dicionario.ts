@@ -2166,6 +2166,8 @@ export const DICIONARIO: Traducoes = {
   "Salvar responsáveis": { es: "Guardar responsables" },
   "Voltar ao padrão da organização": { es: "Volver al valor predeterminado de la organización" },
   "Responsáveis salvos.": { es: "Responsables guardados." },
+  "Setor de entrada": { es: "Sector de entrada" },
+  "Sem setor de entrada": { es: "Sin sector de entrada" },
   // ─── Regras de atendimento POR NÚMERO (#2331) ───
   "Como este número distribui": { es: "Cómo distribuye este número" },
   "Usar o padrão da organização": { es: "Usar el valor predeterminado de la organización" },
@@ -12423,6 +12425,11 @@ export const DICIONARIO: Traducoes = {
   "marcados como perdidos.": { es: "marcados como perdidos." },
   "selecionado": { es: "seleccionado" },
   "selecionados": { es: "seleccionados" },
+  // Confirmação de excluir em lote: a frase inteira mora aqui porque o "¿" de
+  // abertura do espanhol não existe no português — montada no componente com a
+  // palavra "Excluir" mais um "?" colado, a tela saía só com o fechamento.
+  "Excluir 1 {item}?": { es: "¿Eliminar 1 {item}?" },
+  "Excluir {n} selecionados?": { es: "¿Eliminar {n} seleccionados?" },
   "Mover para…": { es: "Mover a…" },
   "Atribuir a…": { es: "Asignar a…" },
   "Responsável…": { es: "Responsable…" },
@@ -15389,8 +15396,21 @@ export const DICIONARIO: Traducoes = {
   "opcional": { es: "opcional" },
   // Convidados da equipe no compromisso (#4006).
   "Equipe no compromisso": { es: "Equipo en el compromiso" },
+  // Quem conduz (#3067).
+  "Quem conduz": { es: "Quién conduce" },
+  "Conduz com": { es: "Conduce con" },
+  "Salvar quem conduz": { es: "Guardar quién conduce" },
+  "principal": { es: "principal" },
+  "Quem conduz fica com este horário ocupado.": { es: "Quien conduce queda ocupado en este horario." },
+  "Retirar {nome}": { es: "Quitar a {nome}" },
+  "{n} de {teto}": { es: "{n} de {teto}" },
+  "{nome} não está disponível neste horário. Escolha outro horário ou retire essa pessoa de Quem conduz.": { es: "{nome} no está disponible en este horario. Elija otro horario o quite a esa persona de Quién conduce." },
+  "A equipe desta sessão coletiva é definida por quem abre a sessão.": { es: "El equipo de esta sesión grupal lo define quien abre la sesión." },
+  "Sessão coletiva: quem abre a sessão define a equipe; quem entra depois fica com a mesma.": { es: "Sesión grupal: quien abre la sesión define el equipo; quien entra después queda con el mismo." },
   "Com a equipe:": { es: "Con el equipo:" },
   "com a equipe": { es: "con el equipo" },
+  "Conduz com:": { es: "Conduce con:" },
+  "conduz com": { es: "conduce con" },
   "O responsável já recebe o convite. Marque quem mais precisa participar: cada pessoa vê o compromisso na própria agenda.": {
     es: "El responsable ya recibe la invitación. Marca a quién más debe participar: cada persona ve el compromiso en su propia agenda.",
   },
@@ -21086,6 +21106,21 @@ export const DICIONARIO: Traducoes = {
   "Um por linha — termo: valor": { es: "Uno por línea — término: valor" },
   "Salvar personalização": { es: "Guardar personalización" },
   "Personalização salva.": { es: "Personalización guardada." },
+  // #5179 — a fala do vendedor pelo celular não pausa a IA antes da resposta do lead.
+  "Pausa da IA na prospecção": { es: "Pausa de la IA en la prospección" },
+  "Vale só na conversa que nasceu de uma campanha e só até o lead responder pela primeira vez. Depois da primeira resposta, cada mensagem que você mandar pelo celular pausa a IA como sempre.":
+    {
+      es: "Vale solo en la conversación que nació de una campaña y solo hasta que el lead responda por primera vez. Después de la primera respuesta, cada mensaje que envíes desde el celular pausa la IA como siempre.",
+    },
+  "Não pausar a IA antes da primeira resposta do lead": {
+    es: "No pausar la IA antes de la primera respuesta del lead",
+  },
+  "Ligada, a mensagem que você manda do celular numa conversa de campanha não desliga a IA enquanto o lead não respondeu — a abordagem não fica sem resposta automática. Desligada (padrão), a IA pausa por 60 minutos a cada mensagem sua, como sempre.":
+    {
+      es: "Activada, el mensaje que envías desde el celular en una conversación de campaña no desactiva la IA mientras el lead no haya respondido: el enfoque no se queda sin respuesta automática. Desactivada (predeterminado), la IA se pausa 60 minutos con cada mensaje tuyo, como siempre.",
+    },
+  "Salvar pausa da IA": { es: "Guardar pausa de la IA" },
+  "Pausa da IA atualizada.": { es: "Pausa de la IA actualizada." },
   "A auditoria do site escolhe o melhor argumento por empresa, nesta ordem.": {
     es: "La auditoría del sitio elige el mejor argumento por empresa, en este orden.",
   },
@@ -23584,6 +23619,9 @@ export const DICIONARIO: Traducoes = {
     es: "El negocio ya se creó en el embudo de destino. Revíselo antes de volver a intentarlo.",
   },
   "levados para": { es: "llevados a" },
+  // O verbo do toast no singular: a contagem sozinha não flexiona a palavra, e
+  // "1 levados para FUNIL" chegava à tela em todo lote de um negócio só.
+  "levado para": { es: "llevado a" },
   "Não foi possível levar este negócio.": { es: "No fue posible llevar este negocio." },
   "ficaram de fora pelo limite de 50 por vez. Selecione-os de novo para levar.": {
     es: "quedaron fuera por el límite de 50 por vez. Selecciónelos de nuevo para llevarlos.",
