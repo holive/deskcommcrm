@@ -4132,11 +4132,10 @@ END IF; END $baseline_guard$;
 
 
 
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_policy
-                WHERE polname = 'lgpd_requests_admin_write' AND polrelid = '"public"."lgpd_requests"'::regclass) THEN
-CREATE POLICY "lgpd_requests_admin_write" ON "public"."lgpd_requests" USING (("public"."fn_is_platform_admin_full"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'admin'::"text")))) WITH CHECK (("public"."fn_is_platform_admin_full"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'admin'::"text"))));
-END IF; END $baseline_guard$;
+-- `lgpd_requests_admin_write` NÃO nasce aqui: desde a 9622 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice. Criar a
+-- `for all` aqui seria redefinição intermediária com dano de acesso (valeria para
+-- SELECT) até o bloco final chegar.
 
 
 
@@ -4151,11 +4150,10 @@ END IF; END $baseline_guard$;
 
 
 
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_policy
-                WHERE polname = 'merge_queue_manager_write' AND polrelid = '"public"."merge_queue"'::regclass) THEN
-CREATE POLICY "merge_queue_manager_write" ON "public"."merge_queue" USING (("public"."fn_is_platform_admin_full"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'manager'::"text")))) WITH CHECK (("public"."fn_is_platform_admin_full"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'manager'::"text"))));
-END IF; END $baseline_guard$;
+-- `merge_queue_manager_write` NÃO nasce aqui: desde a 9622 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice. Criar a
+-- `for all` aqui seria redefinição intermediária com dano de acesso (valeria para
+-- SELECT) até o bloco final chegar.
 
 
 
@@ -4169,7 +4167,10 @@ DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_policy
                 WHERE polname = 'nuvemshop_products_read' AND polrelid = '"public"."nuvemshop_products"'::regclass) THEN
 CREATE POLICY "nuvemshop_products_read" ON "public"."nuvemshop_products" FOR SELECT USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin"()));
-CREATE POLICY "nuvemshop_products_tenant_write" ON "public"."nuvemshop_products" FOR ALL USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"())) WITH CHECK ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"()));
+-- `nuvemshop_products_tenant_write` NÃO nasce aqui: desde a 9621 a escrita é por
+-- comando (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9621 do apêndice.
+-- Criar a `for all` aqui seria redefinição intermediária com dano de acesso
+-- (valeria para SELECT) até o bloco final chegar.
 END IF; END $baseline_guard$;
 
 
@@ -4185,11 +4186,10 @@ END IF; END $baseline_guard$;
 
 
 
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_policy
-                WHERE polname = 'orders_tenant_write' AND polrelid = '"public"."orders"'::regclass) THEN
-CREATE POLICY "orders_tenant_write" ON "public"."orders" USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"())) WITH CHECK ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"()));
-END IF; END $baseline_guard$;
+-- `orders_tenant_write` NÃO nasce aqui: desde a 9622 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice. Criar a
+-- `for all` aqui seria redefinição intermediária com dano de acesso (valeria para
+-- SELECT) até o bloco final chegar.
 
 
 
@@ -4212,7 +4212,10 @@ DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_policy
                 WHERE polname = 'incidents_tenant_read' AND polrelid = '"public"."incidents"'::regclass) THEN
 CREATE POLICY "incidents_tenant_read" ON "public"."incidents" FOR SELECT USING ("public"."fn_is_platform_admin"());
-CREATE POLICY "incidents_admin_write" ON "public"."incidents" FOR ALL USING ("public"."fn_is_platform_admin_full"()) WITH CHECK ("public"."fn_is_platform_admin_full"());
+-- `incidents_admin_write` NÃO nasce aqui: desde a 9621 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9621 do apêndice. Criar a
+-- `for all` aqui seria redefinição intermediária com dano de acesso (valeria para
+-- SELECT) até o bloco final chegar.
 END IF; END $baseline_guard$;
 
 
@@ -4339,7 +4342,10 @@ DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_policy
                 WHERE polname = 'warmup_tenant_isolation_read' AND polrelid = '"public"."channel_session_warmup"'::regclass) THEN
 CREATE POLICY "warmup_tenant_isolation_read" ON "public"."channel_session_warmup" FOR SELECT USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin"()));
-CREATE POLICY "warmup_tenant_isolation_write" ON "public"."channel_session_warmup" FOR ALL USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"())) WITH CHECK ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"()));
+-- `warmup_tenant_isolation_write` NÃO nasce aqui: desde a 9622 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice. Criar a
+-- `for all` aqui seria redefinição intermediária com dano de acesso (valeria para
+-- SELECT) até o bloco final chegar.
 END IF; END $baseline_guard$;
 
 
@@ -88271,13 +88277,18 @@ drop policy if exists "nuvemshop_products_tenant" on "public"."nuvemshop_product
 drop policy if exists "nuvemshop_products_read" on "public"."nuvemshop_products";
 create policy "nuvemshop_products_read" on "public"."nuvemshop_products" for select using ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin());
 drop policy if exists "nuvemshop_products_tenant_write" on "public"."nuvemshop_products";
-create policy "nuvemshop_products_tenant_write" on "public"."nuvemshop_products" for all using ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full()) with check ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full());
+-- `nuvemshop_products_tenant_write` NÃO nasce aqui: desde a 9621 a escrita é por
+-- comando (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9621 do apêndice.
+-- Criar a `for all` aqui seria redefinição intermediária com dano de acesso
+-- (valeria para SELECT) até o bloco final chegar.
 
 drop policy if exists "platform_admin_only_incidents" on "public"."incidents";
 drop policy if exists "incidents_tenant_read" on "public"."incidents";
 create policy "incidents_tenant_read" on "public"."incidents" for select using (public.fn_is_platform_admin());
 drop policy if exists "incidents_admin_write" on "public"."incidents";
-create policy "incidents_admin_write" on "public"."incidents" for all using (public.fn_is_platform_admin_full()) with check (public.fn_is_platform_admin_full());
+-- `incidents_admin_write` NÃO nasce aqui: desde a 9621 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9621 do apêndice. O nome
+-- que a cerca confere continua no UPDATE; `for all` valeria também para SELECT.
 
 drop policy if exists "tenant_isolation_ai_invocations_all" on "public"."ai_invocations";
 drop policy if exists "tenant_isolation_ai_invocations_read" on "public"."ai_invocations";
@@ -88294,7 +88305,10 @@ drop policy if exists "warmup_tenant_isolation_all" on "public"."channel_session
 drop policy if exists "warmup_tenant_isolation_read" on "public"."channel_session_warmup";
 create policy "warmup_tenant_isolation_read" on "public"."channel_session_warmup" for select using ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin());
 drop policy if exists "warmup_tenant_isolation_write" on "public"."channel_session_warmup";
-create policy "warmup_tenant_isolation_write" on "public"."channel_session_warmup" for all using ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full()) with check ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full());
+-- `warmup_tenant_isolation_write` NÃO nasce aqui: desde a 9622 a escrita é por
+-- comando (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice.
+-- Criar a `for all` aqui seria redefinição intermediária com dano de acesso
+-- (valeria para SELECT) até o bloco final chegar.
 
 -- A escrita de `organizations` é por comando desde a 9614 (apêndice, junto da 9613): não nasce nem é derrubada aqui.
 
@@ -88303,19 +88317,22 @@ drop policy if exists "audit_log_insert_tenant_member" on "public"."api_audit_lo
 create policy "audit_log_insert_tenant_member" on "public"."api_audit_log" for insert to authenticated with check ((("organization_id" is null) or ("organization_id" in (select public.fn_user_org_ids())) or public.fn_is_platform_admin_full()));
 
 drop policy if exists "lgpd_requests_admin_write" on "public"."lgpd_requests";
-drop policy if exists "lgpd_requests_admin_write" on "public"."lgpd_requests";
-create policy "lgpd_requests_admin_write" on "public"."lgpd_requests" for all using (public.fn_is_platform_admin_full() or ("organization_id" in (select public.fn_user_org_ids()) and public.fn_role_at_least("organization_id",'admin'))) with check (public.fn_is_platform_admin_full() or ("organization_id" in (select public.fn_user_org_ids()) and public.fn_role_at_least("organization_id",'admin')));
+-- `lgpd_requests_admin_write` NÃO nasce aqui: desde a 9622 a escrita é por
+-- comando (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice.
+-- O nome que a cerca confere continua no UPDATE; `for all` valeria também para SELECT.
 
 drop policy if exists "merge_queue_manager_write" on "public"."merge_queue";
-drop policy if exists "merge_queue_manager_write" on "public"."merge_queue";
-create policy "merge_queue_manager_write" on "public"."merge_queue" for all using (public.fn_is_platform_admin_full() or ("organization_id" in (select public.fn_user_org_ids()) and public.fn_role_at_least("organization_id",'manager'))) with check (public.fn_is_platform_admin_full() or ("organization_id" in (select public.fn_user_org_ids()) and public.fn_role_at_least("organization_id",'manager')));
+-- `merge_queue_manager_write` NÃO nasce aqui: desde a 9622 a escrita é por
+-- comando (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice.
+-- O nome que a cerca confere continua no UPDATE; `for all` valeria também para SELECT.
 
 -- `tenant_integrations_admin_write` não nasce aqui desde a 9619: a escrita é por
 -- comando (UPDATE + `_insert`/`_delete`), no bloco da 9619 do apêndice.
 
 drop policy if exists "orders_tenant_write" on "public"."orders";
-drop policy if exists "orders_tenant_write" on "public"."orders";
-create policy "orders_tenant_write" on "public"."orders" for all using ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full()) with check ("organization_id" in (select public.fn_user_org_ids()) or public.fn_is_platform_admin_full());
+-- `orders_tenant_write` NÃO nasce aqui: desde a 9622 a escrita é por comando
+-- (UPDATE com `_insert`/`_delete` ao lado), no bloco da 9622 do apêndice. O nome
+-- que a cerca confere continua no UPDATE; `for all` valeria também para SELECT.
 
 drop policy if exists "user_orgs_delete" on "public"."user_organizations";
 drop policy if exists "user_orgs_delete" on "public"."user_organizations";
@@ -92145,6 +92162,189 @@ create policy tenant_isolation_crm_lead_attachments_delete on public.crm_lead_at
       )
   );
 end $p5422g$;
+
+-- ---- #5422: a leitura da vitrine e do incidente não paga a regra de escrita (migration 9621) ----
+-- `for all` também vale para SELECT: `fn_is_platform_admin_full()` (security definer, avaliada por
+-- linha) rodava em toda leitura destas 2. A escrita vira insert/update/delete com a MESMA expressão e
+-- a MESMA divisão que o `for all` fazia: INSERT pelo WITH CHECK, UPDATE por USING+WITH CHECK, DELETE
+-- pelo USING; `*_write` fica com o UPDATE, o nome que as cercas conferem. Escrita ⊆ leitura nas duas
+-- (`_full` exige `scope='full'` e o `aal2`, `fn_is_platform_admin()` não), então o alcance não muda.
+-- Sonda de contagem: `nuvemshop_products` (escrita `org OR _full`, leitura `org OR plataforma` — o
+-- `_full` sozinho, sem o par `A OR (A AND B)` que o planner absorve).
+-- Num bloco só, como os da 9602, da 9612, da 9613, da 9614, da 9615, da 9619 e da 9620 acima:
+-- o update.sh reaplica sem ON_ERROR_STOP e em autocommit, e um `create` que falhasse depois
+-- do `drop` deixaria a tabela sem regra de escrita até a próxima atualização. Dentro do `do`,
+-- ou entram as 6 policies ou nenhuma.
+do $p5422h$ begin
+-- (nuvemshop_products: o produto sincronizado da loja; leitura: organização ou admin de plataforma; escrita: o mesmo com poder `_full`)
+drop policy if exists nuvemshop_products_tenant_write on public.nuvemshop_products;
+create policy nuvemshop_products_tenant_write on public.nuvemshop_products
+  for update using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  ) with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists nuvemshop_products_tenant_insert on public.nuvemshop_products;
+create policy nuvemshop_products_tenant_insert on public.nuvemshop_products
+  for insert with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists nuvemshop_products_tenant_delete on public.nuvemshop_products;
+create policy nuvemshop_products_tenant_delete on public.nuvemshop_products
+  for delete using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+-- (incidents: o incidente de plataforma; leitura: só admin de plataforma; escrita: só poder `_full` — o `support_readonly` lê e não escreve)
+drop policy if exists incidents_admin_write on public.incidents;
+create policy incidents_admin_write on public.incidents
+  for update using (
+    public.fn_is_platform_admin_full()
+  ) with check (
+    public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists incidents_admin_insert on public.incidents;
+create policy incidents_admin_insert on public.incidents
+  for insert with check (
+    public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists incidents_admin_delete on public.incidents;
+create policy incidents_admin_delete on public.incidents
+  for delete using (
+    public.fn_is_platform_admin_full()
+  );
+end $p5422h$;
+
+-- ---- #5422: a leitura do pedido, do pedido de titular, da fila de fusão e do aquecimento não paga a regra de escrita (migration 9622) ----
+-- Medido nesta base: em `orders`, `lgpd_requests`, `merge_queue` e `channel_session_warmup` o
+-- USING da `for all` é SUBCONJUNTO da policy de SELECT que já existe (`_full` exige `scope='full'`;
+-- `fn_is_platform_admin()` aceita qualquer admin vivo), então `select OR all` ≡ `select` e a
+-- leitura preservada é a policy de SELECT, intocada — zero divergência de alcance. A escrita vira
+-- insert/update/delete com a MESMA expressão e a MESMA divisão do `for all`: INSERT pelo WITH
+-- CHECK, UPDATE por USING+WITH CHECK, DELETE pelo USING; `*_write` fica com o UPDATE.
+-- Sonda de contagem: `orders` (escrita `org OR _full`, leitura `org OR plataforma` — o `_full`
+-- sozinho, sem o par `A OR (A AND B)` que o planner absorve).
+-- Num bloco só, como os da 9602, da 9612 a 9615 e da 9619 a 9621 acima: o update.sh
+-- reaplica sem ON_ERROR_STOP e em autocommit, e um `create` que falhasse depois do
+-- `drop` deixaria a tabela sem regra de escrita até a próxima atualização. Dentro do
+-- `do`, ou entram as 12 policies ou nenhuma.
+do $p5422i$ begin
+-- (orders: o pedido; leitura: organização ou admin de plataforma; escrita: o mesmo com poder `_full`)
+drop policy if exists orders_tenant_write on public.orders;
+create policy orders_tenant_write on public.orders
+  for update using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  ) with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists orders_tenant_insert on public.orders;
+create policy orders_tenant_insert on public.orders
+  for insert with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists orders_tenant_delete on public.orders;
+create policy orders_tenant_delete on public.orders
+  for delete using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+-- (lgpd_requests: o pedido de titular; leitura: admin de plataforma ou admin da organização; escrita: o mesmo com poder `_full`)
+drop policy if exists lgpd_requests_admin_write on public.lgpd_requests;
+create policy lgpd_requests_admin_write on public.lgpd_requests
+  for update using (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'admin'))
+  ) with check (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'admin'))
+  );
+
+drop policy if exists lgpd_requests_admin_insert on public.lgpd_requests;
+create policy lgpd_requests_admin_insert on public.lgpd_requests
+  for insert with check (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'admin'))
+  );
+
+drop policy if exists lgpd_requests_admin_delete on public.lgpd_requests;
+create policy lgpd_requests_admin_delete on public.lgpd_requests
+  for delete using (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'admin'))
+  );
+
+-- (merge_queue: a fila de fusão; leitura: admin de plataforma ou gestor da organização; escrita: o mesmo com poder `_full`)
+drop policy if exists merge_queue_manager_write on public.merge_queue;
+create policy merge_queue_manager_write on public.merge_queue
+  for update using (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'manager'))
+  ) with check (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'manager'))
+  );
+
+drop policy if exists merge_queue_manager_insert on public.merge_queue;
+create policy merge_queue_manager_insert on public.merge_queue
+  for insert with check (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'manager'))
+  );
+
+drop policy if exists merge_queue_manager_delete on public.merge_queue;
+create policy merge_queue_manager_delete on public.merge_queue
+  for delete using (
+    public.fn_is_platform_admin_full()
+      or (organization_id in (select public.fn_user_org_ids())
+          and public.fn_role_at_least(organization_id, 'manager'))
+  );
+
+-- (channel_session_warmup: o aquecimento do canal; leitura: organização ou admin de plataforma; escrita: o mesmo com poder `_full`)
+drop policy if exists warmup_tenant_isolation_write on public.channel_session_warmup;
+create policy warmup_tenant_isolation_write on public.channel_session_warmup
+  for update using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  ) with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists warmup_tenant_isolation_insert on public.channel_session_warmup;
+create policy warmup_tenant_isolation_insert on public.channel_session_warmup
+  for insert with check (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+
+drop policy if exists warmup_tenant_isolation_delete on public.channel_session_warmup;
+create policy warmup_tenant_isolation_delete on public.channel_session_warmup
+  for delete using (
+    organization_id in (select public.fn_user_org_ids())
+      or public.fn_is_platform_admin_full()
+  );
+end $p5422i$;
 
 -- ---- uma vez por contato no motor de automação (migration 0733, #2974) ----
 -- manifest: Execuções de automação ganham `contact_id` (uuid, FK para `contacts` com `on delete set null`) e o índice por regra e contato — é o que deixa a opção "no máximo uma vez por contato" (#2974) decidir pelo ESTADO PERSISTIDO, sobrevivendo a reinício do worker.
