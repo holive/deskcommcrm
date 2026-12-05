@@ -21,6 +21,7 @@ import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { extractBearer } from "@/lib/mcp/auth";
+import { moduloSemContato, redigirContatoParaModulo } from "@/lib/modulo/redigir-contato";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
@@ -29,7 +30,12 @@ import {
   type PropostaAmbigua,
 } from "@/lib/leads/next-action";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
-import { anexarDadosDoContato, type LinhaDoContatoNoQuadro } from "@/lib/kanban/dados-do-contato";
+import {
+  anexarDadosDoContato,
+  anexarNomeDoContato,
+  type LinhaDoContatoNoQuadro,
+  type NomeDoContatoNoQuadro,
+} from "@/lib/kanban/dados-do-contato";
 import {
   anexarAnexosAosNegocios,
   type LinhaDoAnexoNoQuadro,
@@ -285,7 +291,7 @@ async function withConversas(
   const { data, error } = await buscaEmLotes(contactIds, (lote) =>
     supabase
       .from("conversations")
-      .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags")
+      .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags, channel_session_id")
       .eq("organization_id", organizationId)
       .in("contact_id", lote)
       .order("last_message_at", { ascending: false, nullsFirst: false }),
@@ -301,6 +307,7 @@ async function withConversas(
     last_message_at: string | null;
     unread_count_for_assignee: number | null;
     tags: string[] | null;
+    channel_session_id: string | null;
   }>) {
     // Os marcadores somam TODAS as conversas; a linha do card é só a mais recente.
     for (const tag of row.tags ?? []) {
@@ -315,6 +322,9 @@ async function withConversas(
       preview: row.last_message_preview,
       last_message_at: row.last_message_at,
       unread: row.unread_count_for_assignee ?? 0,
+      // #5469: o card do funil pinta o rótulo do canal pela cor do número; o id
+      // é o que liga o card à lista de canais (mesma cor da Inbox).
+      channel_session_id: row.channel_session_id ?? null,
     });
   }
 
@@ -358,6 +368,8 @@ async function withMarcadoresDoContato(
   supabase: SupabaseClient,
   organizationId: string,
   leadsDoQuadro: Lead[],
+  /** Só módulo sem `contatos`: lê também o nome, para o filtro de texto livre (a resposta continua sem ele). */
+  lerNome = false,
 ): Promise<{ leads: Lead[]; error: string | null }> {
   const contactIds = [
     ...new Set(leadsDoQuadro.map((l) => l.contact_id).filter((c): c is string => !!c)),
@@ -367,14 +379,28 @@ async function withMarcadoresDoContato(
   const { data, error } = await buscaEmLotes(contactIds, (lote) =>
     supabase
       .from("contacts")
-      .select("id, tags, phone_number, email, custom_fields, is_anonymized")
+      .select("id, tags, phone_number, email, custom_fields, is_anonymized, avatar_storage_path")
       .eq("organization_id", organizationId)
       .in("id", lote),
   );
   if (error) return { leads: leadsDoQuadro, error: error.message };
 
   const linhas = (data ?? []) as Array<{ id: string; tags: string[] | null } & LinhaDoContatoNoQuadro>;
-  const leads = anexarDadosDoContato(leadsDoQuadro, linhas);
+  let leads = anexarDadosDoContato(leadsDoQuadro, linhas);
+
+  // Só módulo sem `contatos`: uma leitura À PARTE do nome, que serve ao filtro de texto livre e é
+  // anulada na resposta. A consulta de cima fica igual para sessão e módulo com `contatos`.
+  if (lerNome) {
+    const nomes = await buscaEmLotes(contactIds, (lote) =>
+      supabase
+        .from("contacts")
+        .select("id, name, display_name, is_anonymized")
+        .eq("organization_id", organizationId)
+        .in("id", lote),
+    );
+    if (nomes.error) return { leads: leadsDoQuadro, error: nomes.error.message };
+    leads = anexarNomeDoContato(leads, (nomes.data ?? []) as NomeDoContatoNoQuadro[]);
+  }
 
   const porContato = new Map<string, string[]>();
   for (const row of linhas) {
@@ -404,30 +430,34 @@ async function withNextActions(
   ];
   if (contactIds.length === 0) return { leads, error: null };
 
-  const [{ data: estados, error: estadosErr }, { data: candidatos, error: candErr }] =
-    await Promise.all([
-      buscaEmLotes(contactIds, (lote) =>
-        supabase
-          .from("lead_state")
-          .select("contact_id, next_action, next_action_seq, updated_at")
-          .eq("organization_id", organizationId)
-          .in("contact_id", lote)
-          .not("next_action", "is", null),
-      ),
-      buscaEmLotes(contactIds, (lote) =>
-        supabase
-          .from("crm_leads")
-          .select(
-            "id, organization_id, pipeline_id, status, last_activity_at, created_at, contact_id",
-          )
-          .eq("organization_id", organizationId)
-          .eq("status", "open")
-          .in("contact_id", lote),
-      ),
-    ]);
+  const { data: estados, error: estadosErr } = await buscaEmLotes(contactIds, (lote) =>
+    supabase
+      .from("lead_state")
+      .select("contact_id, next_action, next_action_seq, updated_at")
+      .eq("organization_id", organizationId)
+      .in("contact_id", lote)
+      .not("next_action", "is", null),
+  );
   if (estadosErr) return { leads, error: estadosErr.message };
+  if (estados.length === 0) return { leads, error: null };
+
+  // Os candidatos SÓ de quem tem proposta (#4321): o roteador só olha os
+  // negócios do contato que está em `estados`. Pedi-los para o quadro inteiro
+  // custava uma consulta de `crm_leads` a cada 100 contatos em toda carga, para
+  // quase sempre descartar tudo.
+  const { data: candidatos, error: candErr } = await buscaEmLotes(
+    [...new Set((estados as EstadoDoContato[]).map((e) => e.contact_id))],
+    (lote) =>
+      supabase
+        .from("crm_leads")
+        .select(
+          "id, organization_id, pipeline_id, status, last_activity_at, created_at, contact_id",
+        )
+        .eq("organization_id", organizationId)
+        .eq("status", "open")
+        .in("contact_id", lote),
+  );
   if (candErr) return { leads, error: candErr.message };
-  if (!estados || estados.length === 0) return { leads, error: null };
 
   const { porLead, ambiguas } = roteiaProximasAcoes(
     estados as EstadoDoContato[],
@@ -584,6 +614,12 @@ const COLUNAS_DO_QUADRO = [
   "description",
   "status",
   "lost_reason",
+  // #4191: a ficha do negócio desenha a classificação comercial a partir do
+  // card que o quadro já entregou — sem estas três, a ficha pediria uma
+  // segunda consulta só para saber se o negócio está classificado.
+  "nao_comercial_em",
+  "nao_comercial_motivo",
+  "nao_comercial_por",
   "position_in_stage",
   "value_cents",
   "recurring_value_cents",
@@ -632,6 +668,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       req,
       requestId,
       authz.idioma ?? IDIOMA_PADRAO,
+      authz,
     );
   }
 
@@ -660,6 +697,8 @@ async function responder(
   req: NextRequest,
   requestId: string,
   idioma: Idioma,
+  /** Só no caminho do token: módulo sem a área `contatos` não recebe dado de contato (Spec 33, F3). */
+  quemChama?: { actor: { type: string }; contatoVisivel?: boolean },
 ): Promise<Response> {
   const t = (texto: string) => traduzir(texto, idioma);
 
@@ -844,6 +883,7 @@ async function responder(
     supabase,
     (pipeline as Pipeline).organization_id,
     leadsComConversa.leads,
+    quemChama ? moduloSemContato(quemChama) : false,
   );
   if (leadsComMarcadores.error) {
     return fail("internal_error", leadsComMarcadores.error, 500, { requestId });
@@ -863,7 +903,7 @@ async function responder(
     ...(truncado ? { truncado: true as const } : {}),
   };
 
-  return ok(board, {
+  return ok(quemChama ? redigirContatoParaModulo(quemChama, board) : board, {
     requestId,
     headers: truncado ? { "X-Quadro-Truncado": "1" } : undefined,
   });
