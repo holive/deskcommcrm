@@ -33,6 +33,7 @@
  */
 import { TEXTOS_CADENCIAS } from "./cadencias";
 import { TEXTOS_CADENCIAS_ORIGINAIS } from "./cadencias-originais";
+import { TEXTOS_HOTELARIA } from "./hotelaria";
 import { entradaDoCatalogo } from "./catalogos";
 import type { Idioma } from "./idiomas";
 import { TEXTOS_AGENDA_CONFIGURACAO } from "./agenda-configuracao";
@@ -49,11 +50,37 @@ import { TEXTOS_DO_MOTOR_GRAVADO } from "./motor-gravado";
 import { TEXTOS_AVISOS_DA_CENTRAL } from "./avisos-da-central";
 import { TEXTOS_BUSCA_DE_FERRAMENTAS } from "./busca-de-ferramentas";
 import { TEXTOS_MIDIA_DO_PASSO_DO_FOLLOWUP } from "./midia-do-passo-do-followup";
+import { TEXTOS_VETOS_DA_PREVIA } from "./vetos-da-previa";
+import { TEXTOS_ASSISTENTES_CANVAS } from "./assistentes-canvas";
+import { TEXTOS_PAREAMENTO_DE_VOZ } from "./pareamento-de-voz";
 
 /** `pt-BR` não aparece: é a chave. Só o que DIFERE precisa de linha. */
 type Traducoes = Record<string, Partial<Record<Exclude<Idioma, "pt-BR">, string>>>;
 
 export const DICIONARIO: Traducoes = {
+  "Consultar indicadores com assistente": { es: "Consultar indicadores con el asistente", en: "Consult indicators with the assistant" },
+  "Explica oportunidades e números consultados na organização, sem alterar registros.": { es: "Explica oportunidades y cifras de la organización sin modificar registros.", en: "Explains opportunities and figures from the company’s records." },
+  "O assistente avisa que não conseguiu consultar os indicadores da empresa.": { es: "El asistente avisa que no pudo consultar los indicadores de la empresa.", en: "The assistant reports that it could not consult company indicators." },
+  "Sugerir fluxo de follow-up com IA": { es: "Sugerir un flujo de seguimiento con IA", en: "Suggest a follow-up flow with AI" },
+  "Transforma uma descrição em rascunho de follow-up para revisão humana.": { es: "Convierte una descripción en un borrador de seguimiento para su revisión.", en: "Turns a description into a follow-up draft for review." },
+  "O editor não recebe a sugestão; o rascunho existente permanece intacto.": { es: "El editor conserva el borrador si no recibe la sugerencia.", en: "The editor keeps the draft if suggestions are unavailable." },
+  "Sugerir automação com IA": { es: "Sugerir una automatización con IA", en: "Suggest an automation with AI" },
+  "Transforma uma instrução em alterações no rascunho de uma automação, sempre sujeitas à revisão humana.": { es: "Convierte una instrucción en cambios del borrador de automatización para su revisión.", en: "Turns an instruction into draft automation changes for review." },
+  "O editor preserva o rascunho atual e informa que a sugestão não pôde ser preparada.": { es: "El editor conserva el borrador actual y avisa que no pudo preparar la sugerencia.", en: "The editor keeps the draft and reports that the suggestion could not be prepared." },
+  "O assistente usa a credencial da empresa. Em planos por assinatura, o custo exibido é o valor equivalente de API.": { es: "El asistente usa la credencial de la empresa. En los planes de suscripción, el coste mostrado es el equivalente de API.", en: "The assistant uses the company’s credential. For subscription plans, the displayed cost is the API equivalent." },
+  "Custo do assistente nos últimos 30 dias": { es: "Coste del asistente en los últimos 30 días", en: "Assistant cost over the last 30 days" },
+  "Não foi possível consultar o custo.": { es: "No se pudo consultar el coste.", en: "Cost is unavailable." },
+  "Nenhuma chamada no período.": { es: "Ninguna llamada en el período.", en: "No calls in this period." },
+  "Chamadas sem preço": { es: "Llamadas sin precio", en: "Unpriced calls" },
+  "O assistente está desligado nesta empresa.": { es: "El asistente está desactivado en esta empresa.", en: "The assistant is disabled for this company." },
+  "Assistente do CRM": { es: "Asistente del CRM", en: "CRM assistant" },
+  "Assistente do CRM nesta empresa": { es: "Asistente del CRM en esta empresa", en: "CRM assistant for this company" },
+  "Oferece a IA nos editores de follow-up e automação.": { es: "Ofrece IA en los editores de seguimiento y automatización.", en: "Makes AI available in the follow-up and automation editors." },
+  "Permite que cada empresa habilite a IA nos editores de follow-up e automação.": { es: "Permite que cada empresa habilite la IA en los editores de seguimiento y automatización.", en: "Lets each company enable AI in the follow-up and automation editors." },
+  "Usar o assistente do CRM nesta empresa": { es: "Usar el asistente del CRM en esta empresa", en: "Use the CRM assistant in this company" },
+  "Habilita a IA nos editores de follow-up e automação.": { es: "Habilita la IA en los editores de seguimiento y automatización.", en: "Enable AI in the follow-up and automation editors." },
+  "A organização mudou. Reabra a tela.": { es: "La organización ha cambiado. Vuelve a abrir la pantalla.", en: "The organization has changed. Reopen this screen." },
+  "O módulo não está instalado.": { es: "El módulo no está instalado.", en: "The module is not installed." },
   "Data;Origem;Conversas;Contatos;Contatos com negócio;Contatos com negócio ganho;Vendas;Valor vendido (centavos);Moeda": { es: "Fecha;Origen;Conversaciones;Contactos;Contactos con una oportunidad;Contactos con una oportunidad ganada;Ventas;Valor vendido (centavos);Moneda" },
   "Conversas e vendas": { es: "Conversaciones y ventas" },
   "Acompanhe da origem da conversa até o negócio ganho.": { es: "Sigue el recorrido desde el origen de la conversación hasta la venta ganada." },
@@ -204,9 +231,14 @@ export const DICIONARIO: Traducoes = {
   ...TEXTOS_AVISOS_DA_CENTRAL,
   // #484, caminho 3: o "procurou e não achou" do agente — aviso da Central e bloco do painel.
   ...TEXTOS_BUSCA_DE_FERRAMENTAS,
+  // #2975: os vetos da prévia do modo assistido — família, frase e causa curta.
+  ...TEXTOS_VETOS_DA_PREVIA,
   ...TEXTOS_MIDIA_DO_PASSO_DO_FOLLOWUP,
+  ...TEXTOS_PAREAMENTO_DE_VOZ,
+  ...TEXTOS_ASSISTENTES_CANVAS,
   ...TEXTOS_CADENCIAS_ORIGINAIS,
   ...TEXTOS_CADENCIAS,
+  ...TEXTOS_HOTELARIA,
   // Operação do dia e relatório diário (lib/operacao, app/app/operacao).
   "não registrado": { es: "no registrado" },
   "outros": { es: "otros" },
@@ -7480,6 +7512,7 @@ export const DICIONARIO: Traducoes = {
   "Crítico (<24h)": { es: "Crítico (<24h)" },
   "Alerta (>50%)": { es: "Alerta (>50%)" },
   "Limpar filtros": { es: "Limpiar filtros" },
+  "Limpar busca": { es: "Limpiar búsqueda" },
   "Restaurar filtros": { es: "Restablecer filtros" },
   "Sem vendedor": { es: "Sin vendedor" },
   "Escolher o período": { es: "Elegir el período" },
@@ -8452,6 +8485,12 @@ export const DICIONARIO: Traducoes = {
   },
   "Não conseguimos preparar o arquivo para envio.": {
     es: "No pudimos preparar el archivo para el envío.",
+  },
+  "Não conseguimos baixar o áudio deste link. Ele pode ter expirado ou estar fora do ar — o áudio não foi enviado.": {
+    es: "No pudimos descargar el audio de este enlace. Puede haber caducado o estar fuera de línea — el audio no se envió.",
+  },
+  "O áudio deste link passa do limite de uma nota de voz — o áudio não foi enviado.": {
+    es: "El audio de este enlace supera el límite de una nota de voz — el audio no se envió.",
   },
   "Não foi possível enviar esta mensagem.": {
     es: "No se pudo enviar este mensaje.",
@@ -12496,6 +12535,8 @@ export const DICIONARIO: Traducoes = {
   "Linha do tempo SLA": { es: "Línea de tiempo SLA" },
   "SLA não definido.": { es: "SLA no definido." },
   "ID completo": { es: "ID completo" },
+  "ID do contato": { es: "ID del contacto" },
+  "ID do cliente externo": { es: "ID del cliente externo" },
   "Concluído em": { es: "Concluido el" },
   "Aprovar export": { es: "Aprobar exportación" },
   "Aprovar exportação de dados": { es: "Aprobar exportación de datos" },
@@ -13551,6 +13592,11 @@ export const DICIONARIO: Traducoes = {
   "ID da requisição": { es: "ID de la solicitud" },
   "Nenhum log no período.": { es: "Ningún registro en el período." },
   "Histórico append-only de mutações na organização. Manager+.": { es: "Historial append-only de cambios en la organización. Manager+." },
+  // #5941/#5942/#5943 — rótulos do detalhe da auditoria que ficavam em inglês.
+  "ID do recurso": { es: "ID del recurso" },
+  "Ignorou o RLS": { es: "Ignoró el RLS" },
+  "IP de quem fez": { es: "IP de quien lo hizo" },
+  "ID do usuário": { es: "ID del usuario" },
   "O que isso custou": { es: "Lo que esto costó" },
   "Uma conversa conta como perdida no silêncio após": { es: "Una conversación cuenta como perdida por silencio tras" },
   "sem resposta": { es: "sin respuesta" },
@@ -20383,6 +20429,12 @@ export const DICIONARIO: Traducoes = {
   "Negócio (Lead)": {"es": "Negocio (Lead)"},
   "Filtrar negócio por título, cliente ou telefone…": {"es": "Filtrar negocios por título, cliente o teléfono…"},
   "Selecione o negócio...": {"es": "Selecciona el negocio..."},
+  "Este negócio já tem um rascunho": {"es": "Este negocio ya tiene un borrador"},
+  "Você pode continuar o rascunho que já existe ou descartá-lo e criar um novo.": {"es": "Puedes continuar el borrador que ya existe o descartarlo y crear uno nuevo."},
+  "Continue o rascunho que já existe. Descartar é com um gestor.": {"es": "Continúa el borrador que ya existe. Solo un gestor puede descartarlo."},
+  "Descartar e criar novo": {"es": "Descartar y crear uno nuevo"},
+  "Abrir rascunho existente": {"es": "Abrir el borrador existente"},
+  "Negócios encontrados: {n}.": {"es": "Negocios encontrados: {n}."},
   "Nenhum negócio encontrado com este filtro.": {"es": "No se encontró ningún negocio con este filtro."},
   "A proposta será vinculada ao negócio e ao contato correspondente.": {"es": "La propuesta se vinculará al negocio y al contacto correspondiente."},
   "Ex.: Proposta de Prestação de Serviços, Orçamento Especial": {"es": "Ej.: Propuesta de Prestación de Servicios, Presupuesto Especial"},
@@ -20626,6 +20678,23 @@ export const DICIONARIO: Traducoes = {
   "Quando ficar N dias sem mensagem": { es: "Cuando pasen N días sin mensaje" },
   "Quando um lead ficar N dias na mesma etapa": { es: "Cuando un lead lleve N días en la misma etapa" },
   "Quando uma ligação recebida não for atendida": { es: "Cuando una llamada recibida no sea atendida" },
+  "Quando o cliente responder a nota de 1 a 5": { es: "Cuando el cliente responda la nota de 1 a 5" },
+  "Nota (1 a 5)": { es: "Nota (1 a 5)" },
+  "Pedir nota de 1 a 5 ao cliente": { es: "Pedir nota de 1 a 5 al cliente" },
+  "Pedir nota": { es: "Pedir nota" },
+  "Pergunta da empresa": { es: "Pregunta de la empresa" },
+  "Pergunta (deixe vazio para usar a da empresa)": { es: "Pregunta (déjela vacía para usar la de la empresa)" },
+  "De 1 a 5, como foi o seu atendimento? Responda só com o número.": { es: "Del 1 al 5, ¿cómo fue su atención? Responda solo con el número." },
+  "Número de WhatsApp da conversa": { es: "Número de WhatsApp de la conversación" },
+  "A conversa mais recente, de qualquer número": { es: "La conversación más reciente, de cualquier número" },
+  "A pergunta vai para a conversa mais recente do cliente (no número escolhido, quando houver um). A resposta de 1 a 5 vira a nota e dispara as automações do gatilho de nota. Fora da janela de envio do número, a pergunta espera a próxima abertura.": { es: "La pregunta va a la conversación más reciente del cliente (en el número elegido, cuando hay uno). La respuesta del 1 al 5 se convierte en la nota y dispara las automatizaciones del disparador de nota. Fuera de la ventana de envío del número, la pregunta espera la próxima apertura." },
+  "O cliente não tem conversa com a empresa (no número escolhido, quando houver um), então a nota não foi pedida. A ação não abre conversa nova.": { es: "El cliente no tiene conversación con la empresa (en el número elegido, cuando hay uno), así que no se pidió la nota. La acción no abre una conversación nueva." },
+  "Já havia um pedido de nota esperando resposta nesta conversa, então a pergunta não foi repetida.": { es: "Ya había un pedido de nota esperando respuesta en esta conversación, así que la pregunta no se repitió." },
+  "O contato está marcado como pessoal: ele não recebe mensagens da empresa.": { es: "El contacto está marcado como personal: no recibe mensajes de la empresa." },
+  "A organização está suspensa ou arquivada, então nenhuma mensagem sai.": { es: "La organización está suspendida o archivada, así que no sale ningún mensaje." },
+  "A pergunta da nota não pôde ser enviada (canal fora do ar ou envio recusado). O pedido foi fechado sem nota.": { es: "La pregunta de la nota no pudo enviarse (canal caído o envío rechazado). El pedido se cerró sin nota." },
+  "Quando a Central abrir um caso": { es: "Cuando la Central abra un caso" },
+  "Quando a Central encerrar um caso": { es: "Cuando la Central cierre un caso" },
   "Criar tarefa interna (sem mensagem ao cliente)": { es: "Crear tarea interna (sin mensaje al cliente)" },
   "A tarefa não foi criada: o evento que disparou a regra não trouxe um lead nem um contato para pendurar nela.": {
     es: "La tarea no se creó: el evento que disparó la regla no trajo un lead ni un contacto donde colgarla.",
@@ -20839,6 +20908,39 @@ export const DICIONARIO: Traducoes = {
   // Recursos opcionais › Módulos por empresa (issue #3868): a exceção de UMA empresa
   // sobre o interruptor da instalação. Três estados, e "herda" é o de hoje.
   "Módulos por empresa": { es: "Módulos por empresa" },
+
+  // ─── Módulos DESTA empresa (#5178) ────────────────────────────────────────
+  // O segundo nível: a instalação tem o módulo, e a empresa decide se usa. Os
+  // rótulos das três telas moram também aqui porque a mesa de interruptores e a
+  // lista de recursos opcionais citam os três pelo nome.
+  "Módulos desta empresa": { es: "Módulos de esta empresa" },
+  "Ligar ou desligar Honorários, Comandas e Serviços para esta empresa.": {
+    es: "Activar o desactivar Honorarios, Comandas y Servicios para esta empresa.",
+  },
+  "O que a instalação tem, esta empresa pode desligar. Módulo que a instalação não tem não aparece aqui.": {
+    es: "Lo que la instalación tiene, esta empresa puede desactivarlo. Un módulo que la instalación no tiene no aparece aquí.",
+  },
+  "Nenhum módulo desta lista está instalado nesta instalação.": {
+    es: "Ningún módulo de esta lista está instalado en esta instalación.",
+  },
+  "Desligar esconde a tela e as rotas desta empresa sem apagar nada; religar devolve tudo.": {
+    es: "Desactivar oculta la pantalla y las rutas de esta empresa sin borrar nada; volver a activar lo devuelve todo.",
+  },
+  "Este módulo não está instalado nesta instalação.": {
+    es: "Este módulo no está instalado en esta instalación.",
+  },
+  "Honorários desta empresa": { es: "Honorarios de esta empresa" },
+  "Comandas desta empresa": { es: "Comandas de esta empresa" },
+  "Serviços desta empresa": { es: "Servicios de esta empresa" },
+  "O modelo de cobrança de cada caso e o calendário de parcelas para esta empresa.": {
+    es: "El modelo de cobro de cada caso y el calendario de cuotas para esta empresa.",
+  },
+  "O balcão de vendas, com o que foi feito, por quem, e quanto o cliente paga.": {
+    es: "El mostrador de ventas, con lo que se hizo, por quién, y cuánto paga el cliente.",
+  },
+  "O catálogo de serviços com hora marcada, projeto ou plano recorrente.": {
+    es: "El catálogo de servicios con hora concertada, proyecto o plan recurrente.",
+  },
   "Aqui você abre a exceção de UMA empresa sobre o que está ligado acima. Quem ficar em “Herdar” segue a instalação — e desligar não apaga nada: o que a empresa já tem volta ao religar.": {
     es: "Aquí abres la excepción de UNA empresa sobre lo que está activado arriba. Quien quede en «Heredar» sigue la instalación — y desactivar no borra nada: lo que la empresa ya tiene vuelve al reactivar.",
   },
@@ -22411,9 +22513,18 @@ export const DICIONARIO: Traducoes = {
   "O servidor recusou a inscrição deste aparelho, então os avisos não vão chegar: o interruptor de Push voltou a ficar desligado.": {
     es: "El servidor rechazó la inscripción de este dispositivo, así que los avisos no van a llegar: el interruptor de Push volvió a quedar desactivado.",
   },
-  "Não consegui falar com o servidor, então este aparelho não foi inscrito: confira a internet e ligue o Push de novo.": {
-    es: "No pude comunicarme con el servidor, así que este dispositivo no quedó inscrito: revisa la conexión a internet y vuelve a activar el Push.",
+  "Não consegui falar com o servidor, então não sei se este aparelho ficou inscrito: confira a internet e ligue o Push de novo.": {
+    es: "No pude comunicarme con el servidor, así que no sé si este dispositivo quedó inscrito: revisa la conexión a internet y vuelve a activar el Push.",
   },
+  // ─── o servidor não conseguiu AGORA (issue #3116): falha passageira, não recusa ───
+  "O servidor não conseguiu gravar a inscrição deste aparelho agora, então os avisos podem não chegar: tente de novo em instantes.": {
+    es: "El servidor no pudo guardar la inscripción de este dispositivo ahora, así que los avisos pueden no llegar: vuelve a intentarlo en unos instantes.",
+  },
+  // ─── serviço de push fora da lista (issue #3116): a recusa com caminho de ação ───
+  "O serviço de push deste navegador não está entre os que esta instalação entrega — atualize o navegador e refaça a inscrição.": {
+    es: "El servicio de push de este navegador no está entre los que esta instalación entrega: actualiza el navegador y vuelve a hacer la inscripción.",
+  },
+  "Refazer a inscrição deste aparelho": { es: "Rehacer la inscripción de este dispositivo" },
   // ─── as causas de aparelho/instalação (issue #3164): cada caminho com a sua frase ───
   "Este navegador não registrou o service worker dos avisos: com o site fechado, este aparelho não recebe aviso.": {
     es: "Este navegador no registró el service worker de los avisos: con el sitio cerrado, este dispositivo no recibe avisos.",

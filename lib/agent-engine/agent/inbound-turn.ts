@@ -15,7 +15,7 @@ import {
 } from './preview';
 import { etiquetarProdutoAposEnvio } from './etiqueta-apos-envio';
 import { textosDoClienteNoHistorico } from './pedido-de-audio';
-import { claimOfJob } from '../queue/claim';
+import { carimboExigido, claimOfJob } from '../queue/claim';
 import { currentExecutionBoundary, guardServiceEffect } from '@/lib/atendimento/fronteira-server';
 /**
  * Loop do agente v0 — handler do job `inbound_turn` (F2-09; blueprint 8.8).
@@ -187,6 +187,7 @@ import {
 } from './modo-de-conhecimento';
 import { consultarAntesDeResponder } from './consulta-obrigatoria';
 import { buildOrigemBlock } from './abertura/origem-do-contato';
+import { buildEstadiaBlock } from './estadia-do-contato';
 import { agendaNoFechamento } from './abertura/agenda-no-fechamento';
 import { applyScheduleFollowup, type FollowupWindowKnobs } from './schedule-followup';
 import { podeExporScheduleFollowup } from '@/lib/followup/callback-policy';
@@ -2365,6 +2366,12 @@ export interface AgentTurnInput {
     /** O anúncio que o contato clicou (vazio = não veio de anúncio). */
     origemBlock?: string;
     /**
+     * A estadia do hóspede (módulo opcional `hotelaria`, `estadia-do-contato.ts`);
+     * vazio = sem o módulo, sem a empresa ter ligado ou sem reserva. Opcional pela
+     * razão de `projeta`.
+     */
+    estadiaBlock?: string;
+    /**
      * O aviso da PASSAGEM AUTOMÁTICA do roteador (#4363), já montado — '' quando
      * a conversa não trocou de agente. Opcional pela razão de `projeta`: quem
      * monta um ritual à mão (testes, follow-up, resposta de caso) não o calcula.
@@ -3219,7 +3226,7 @@ async function executarTurnoDoAgente(
     if (!janelaDeEnvioAberta(agora, knobs, resposta)) {
       const abertura = proximaAberturaDaJanela(agora, knobs, resposta);
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
+        acquiredAt: carimboExigido(claimOfJob(liveJob())),
         delayMs: Math.max(abertura.getTime() - agora.getTime(), 1_000),
         reason: 'fora da janela anti-ban de envio — turno adiado para a abertura',
         // O rastro que faz o adiamento ser ALCANÇÁVEL (#3383): sem a chave no
@@ -4448,7 +4455,7 @@ async function executarTurnoDoAgente(
         });
       }
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
+        acquiredAt: carimboExigido(claimOfJob(liveJob())),
         delayMs: esperaMs,
         reason:
           'fora do horário de funcionamento do agente — turno adiado para a abertura da janela',
@@ -4494,7 +4501,7 @@ async function executarTurnoDoAgente(
     if (liberaEm !== undefined) {
       const esperaMs = liberaEm.getTime() - clock().getTime();
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
+        acquiredAt: carimboExigido(claimOfJob(liveJob())),
         delayMs: esperaMs,
         reason: 'intervalo mínimo entre respostas do agente — turno adiado',
       });
@@ -4632,13 +4639,18 @@ async function executarTurnoDoAgente(
     knowledgeSourceIds: agentConfig?.knowledgeSourceIds ?? [],
     activeKbVersionId: agentConfig?.activeKbVersionId ?? null,
   });
-  const [notesIndexBlock, compromissosBlock, origemBlock, noteIdRows, indiceDeConhecimentoBlock] =
+  // A origem e a estadia do hóspede (hotelaria, T8) dividem UMA trilha: a
+  // estadia só sai depois da origem. Como quinta trilha ela levaria o turno a 5
+  // consultas em voo, acima do teto de 4 que `tests/unit/turno-le-em-paralelo`
+  // guarda junto com DB_POOL_MAX. As duas nunca rejeitam (falha vira '').
+  const origemDoContato = preview ? Promise.resolve('') : buildOrigemBlock(pool, tenantId, leadId, new Date());
+  const [notesIndexBlock, compromissosBlock, origemBlock, noteIdRows, indiceDeConhecimentoBlock, estadiaBlock] =
     await Promise.all([
       notasDaPrevia
         ? notasDaPrevia.bloco
         : buildNotesIndexBlock(pool, tenantId, leadId, deps.knobs.notesIndexMaxTokens),
       preview?.kind === 'sandbox' ? '' : buildCompromissosBlock(pool, tenantId, leadId, new Date()),
-      preview ? '' : buildOrigemBlock(pool, tenantId, leadId, new Date()),
+      origemDoContato,
       preview
         ? null
         : pool
@@ -4657,6 +4669,12 @@ async function executarTurnoDoAgente(
             deps.knobs.knowledgeIndexMaxTokens ?? ORCAMENTO_PADRAO_DO_INDICE,
           )
         : Promise.resolve(''),
+      // A estadia do hóspede (hotelaria, T8), na trilha da origem (ver acima). Sem
+      // o módulo ou sem a empresa ter ligado, UMA consulta e ''; a prévia de
+      // sandbox não tem hóspede de verdade. `leadId` É o contato (ver o aviso acima).
+      origemDoContato.then(() =>
+        preview?.kind === 'sandbox' ? '' : buildEstadiaBlock(pool, tenantId, leadId, new Date()),
+      ),
     ]);
   // Observabilidade da memória (Fase 2A): SÓ ids/contagens no log — headline/corpo
   // são PII e nunca saem do prompt. Prova auditável de que a memória durável do
@@ -7984,6 +8002,7 @@ async function executarTurnoDoAgente(
       origemBlock,
       passagemBlock,
       formatoDoHistorico: deps.knobs.historyFormat ?? 'json',
+      estadiaBlock,
       ...(currentInboundText !== null ? { currentInboundText } : {}),
       // #2729 — o autor da mensagem canônica, quando ela é de grupo. Vai junto
       // do texto: sem ele o modelo ouve a voz e não sabe de quem é.
@@ -9053,7 +9072,7 @@ async function executarTurnoDoAgente(
       // valor JÁ CHECADO não muda, só a inferência precisa de um nome que não reatribui.
       const veto = pacingCapVeto;
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
+        acquiredAt: carimboExigido(claimOfJob(liveJob())),
         delayMs: Math.max(veto.nextAllowedAt.getTime() - clock().getTime(), 1_000),
         reason: `cap de envio (${veto.code}) atingido — turno adiado para a próxima abertura`,
       });
@@ -9499,6 +9518,7 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
         formatoDoHistorico,
         passagemBlock,
         inboundsVistasDepois,
+        estadiaBlock,
       }) =>
         buildOpeningMessage(
           previous,
@@ -9514,6 +9534,7 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
           formatoDoHistorico,
           passagemBlock,
           inboundsVistasDepois,
+          estadiaBlock,
         ),
     });
   };
