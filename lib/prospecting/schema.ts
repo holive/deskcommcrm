@@ -11,6 +11,8 @@ import {
   TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
 } from "@/lib/prospecting/rodape-de-saida";
 import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { areaDaBuscaSchema } from "./area-da-busca";
+import { janelaDaCampanhaSchema } from "./janela-da-campanha";
 
 /**
  * Os dois números do RITMO da campanha, com os mesmos limites no início e no
@@ -160,6 +162,16 @@ export const campaignConfigSchema = z
     usar_ficha_digital: z.boolean().optional(),
     daily_limit: LIMITE_DIARIO.default(10),
     interval_minutes: INTERVALO_MINUTOS.default(15),
+    /**
+     * A JANELA DA CAMPANHA (#4830, saída 1) — dias e horas em que ESTA campanha
+     * pode disparar, no fuso da organização. Opcional de propósito: ausente =
+     * o comportamento de hoje (só a janela do número decide). As duas se
+     * CRUZAM, não se substituem.
+     *
+     * Não tem `.default()`: campanha gravada antes desta chave existir
+     * continua SEM a chave, e nada muda para ela.
+     */
+    janela: janelaDaCampanhaSchema.optional(),
     legal_basis_ref: z.string().trim().min(3).max(500),
     // QUANDO a empresa entra no CRM. `on_start`: contato, negócio e conversa de TODA a fila
     // nascem ao iniciar (o comportamento de sempre). `on_send`: cada empresa nasce só na
@@ -278,6 +290,9 @@ export const searchSchema = z
     // NOVA (que grava as duas chaves); campanha antiga, sem a chave, não gera prévia.
     avaliar_site: z.boolean().default(true),
     gerar_previa: z.boolean().default(true),
+    // Ponto no mapa + raio (`area-da-busca.ts`). Opcional: sem ela, a busca é pelo
+    // texto de `location`, como sempre. Provedor que não aceita área recusa a busca.
+    area: areaDaBuscaSchema.optional(),
   })
   .strict();
 export const prospectingInputSchema = z.discriminatedUnion("action", [
@@ -463,6 +478,16 @@ export const importarPlanilhaCamposSchema = z
   .strict()
   .transform((c) => ({ ...c, gerar_previa: c.avaliar_site && c.gerar_previa }));
 export type ImportarPlanilhaCampos = z.output<typeof importarPlanilhaCamposSchema>;
+/**
+ * Os campos de TEXTO do formulário multipart de "adicionar empresas" a uma
+ * campanha EXISTENTE (#4359, item 2). Estrito e mínimo: a campanha de destino é
+ * o único campo, e `organization_id` no corpo é 422 — a organização vem da
+ * sessão. Nome, nicho e origem continuam os da campanha, que não é reconfigurada.
+ */
+export const adicionarEmpresasCamposSchema = z
+  .object({ campanha_id: z.string().uuid() })
+  .strict();
+export type AdicionarEmpresasCampos = z.infer<typeof adicionarEmpresasCamposSchema>;
 /** Motivo gravado quando o operador desmarca uma empresa na preparação da campanha. */
 export const RAZAO_NAO_SELECIONADA = "Não selecionada pelo operador.";
 /**

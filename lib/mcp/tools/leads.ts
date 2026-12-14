@@ -35,6 +35,7 @@ import { proporCamposDoNegocio } from "@/lib/leads/proposta-de-campos-por-docume
 import {
   TETO_DE_BYTES_DO_ANEXO,
   TETO_DE_CARACTERES_DO_ANEXO,
+  VALIDADE_DA_URL_ASSINADA_DO_ANEXO_S,
   lerAnexoDoNegocio,
   listarAnexosDoNegocio,
   type RecusaDeAnexo,
@@ -45,6 +46,13 @@ import type { McpContext, McpToolDefinition } from "../types";
 import { ApiError } from "@/lib/api/types";
 import { filtrarCamposLegiveisPelaIa } from "@/lib/leads/campos-do-funil";
 import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { logger } from "@/lib/logger";
+import {
+  desligarContatoDoNegocio,
+  ErroDeContatoRelacionado,
+  lerContatosRelacionados,
+  ligarContatoAoNegocio,
+} from "@/lib/leads/contatos-relacionados";
 
 /**
  * A recusa ÚNICA das leituras de negócio durante um turno: negócio de outro
@@ -122,16 +130,13 @@ const VALOR_RECORRENTE =
 
 /** Os três campos que o agente pode escrever — e que a leitura devolve. */
 const RECORRENCIA = {
-  recurring_value_cents: z
-    .number()
-    .int()
-    .nonnegative()
-    .optional()
-    .describe(VALOR_RECORRENTE),
+  recurring_value_cents: z.number().int().nonnegative().optional().describe(VALOR_RECORRENTE),
   recurring_period: z
     .literal("monthly")
     .optional()
-    .describe("Periodicidade da recorrência: hoje só 'monthly'. Omitida com mensalidade presente, nasce mensal."),
+    .describe(
+      "Periodicidade da recorrência: hoje só 'monthly'. Omitida com mensalidade presente, nasce mensal.",
+    ),
   recurring_months: z
     .number()
     .int()
@@ -177,9 +182,7 @@ async function enrichLeads(
 
   return leads.map((l) => ({
     ...l,
-    owner_user_name: l.owner_user_id
-      ? (names.get(l.owner_user_id as string) ?? null)
-      : null,
+    owner_user_name: l.owner_user_id ? (names.get(l.owner_user_id as string) ?? null) : null,
     stage: l.stage_id ? (stageById.get(l.stage_id as string) ?? null) : null,
   }));
 }
@@ -200,7 +203,9 @@ async function recortarParaOTurno(
   const funis = [...new Set(leads.map((l) => l.pipeline_id as string | null | undefined))];
   const settingsPorFunil = new Map(
     await Promise.all(
-      funis.map(async (id) => [id, await settingsDoFunil(ctx.supabase, id, ctx.organizationId)] as const),
+      funis.map(
+        async (id) => [id, await settingsDoFunil(ctx.supabase, id, ctx.organizationId)] as const,
+      ),
     ),
   );
   return leads.map((l) =>
@@ -208,9 +213,10 @@ async function recortarParaOTurno(
       ? {
           ...l,
           custom_fields: filtrarCamposLegiveisPelaIa(
-            settingsPorFunil.get(l.pipeline_id as string | null | undefined) as
-              | Record<string, unknown>
-              | null,
+            settingsPorFunil.get(l.pipeline_id as string | null | undefined) as Record<
+              string,
+              unknown
+            > | null,
             l.custom_fields,
           ),
         }
@@ -295,13 +301,14 @@ const countInputShape = {
   pipeline_id: z.string().uuid().optional(),
   stage_id: z.string().uuid().optional(),
   status: z.enum(["open", "won", "lost"]).optional(),
+  por_etapa: z.boolean().optional(),
 };
 
 export const crmCountLeads: McpToolDefinition<typeof countInputShape> = {
   name: "crm_count_leads",
   description:
-    "Conta leads por pipeline, stage e status e devolve só números (total e, sem filtro de status, o total por status), nunca nomes nem ids. " +
-    "Para 'quantos leads?', use esta em vez de paginar crm_list_leads. Em atendimento, conta só os negócios do contato da conversa.",
+    "Conta leads por pipeline, stage e status e devolve só números (total e, sem filtro de status, o total por status), nunca nomes de leads (por_etapa traz só stage_id). " +
+    "Para 'quantos leads?', use esta em vez de paginar crm_list_leads. Com por_etapa=true (exige pipeline_id) devolve também o total de cada etapa do funil. Em atendimento, conta só os negócios do contato da conversa.",
   inputSchema: countInputShape,
   category: "read",
   requiresRole: "agent",
@@ -318,6 +325,7 @@ export const crmCountLeads: McpToolDefinition<typeof countInputShape> = {
         pipeline_id: input.pipeline_id,
         stage_id: input.stage_id,
         status: input.status,
+        por_etapa: input.por_etapa,
         // Mesmo escopo do turno da listagem, no WHERE.
         contact_id: ctx.contatoDoTurno,
       },
@@ -373,7 +381,34 @@ export const crmGetLead: McpToolDefinition<typeof getInputShape> = {
       throw new Error("not_found");
     }
     const [enriched] = await enrichLeads(ctx, await recortarParaOTurno(ctx, [lead]));
-    return { lead: enriched };
+    // AS OUTRAS PESSOAS DO NEGÓCIO (#1506 F3) — SÓ DEPOIS das guardas acima:
+    // a organização já foi conferida e o contato do turno, quando existe, já
+    // provou que o negócio é dele. No caminho `NEGOCIO_FORA_DA_CONVERSA` a
+    // função retorna antes daqui, então nenhuma leitura nova acontece.
+    //
+    // A leitura falhar NÃO derruba o negócio: as pessoas são um complemento do
+    // dossiê, e o mesmo raciocínio da rota vale aqui (o log guarda o motivo).
+    // O payload é o mínimo que o agente precisa: âncora, nome e papel — o
+    // telefone e a conversa ficam na tela, onde há quem os use.
+    let contatos_relacionados: Array<{ contact_id: string; nome: string | null; papel: string | null }> = [];
+    try {
+      const relacionados = await lerContatosRelacionados(ctx.supabase, {
+        organizationId: ctx.organizationId,
+        leadId: input.lead_id,
+      });
+      contatos_relacionados = relacionados.map(({ contact_id, nome, papel }) => ({
+        contact_id,
+        nome,
+        papel,
+      }));
+    } catch (e: unknown) {
+      logger.warn("crm_get_lead: contatos relacionados não lidos", {
+        requestId: ctx.requestId,
+        leadId: input.lead_id,
+        error: e instanceof ErroDeContatoRelacionado ? e.message : String(e),
+      });
+    }
+    return { lead: enriched, contatos_relacionados };
   },
 };
 
@@ -422,7 +457,9 @@ const createInputShape = {
     // em toda instalação, e este campo só serve a quem usa o banco externo.
     .refine(ehReferenciaExterna, "use o formato <receita>:<id>")
     .optional()
-    .describe("O item que o cliente escolheu num resultado de receita: <receita>:<id>, com o id da linha. Nunca invente."),
+    .describe(
+      "O item que o cliente escolheu num resultado de receita: <receita>:<id>, com o id da linha. Nunca invente.",
+    ),
   /**
    * Os campos que o DONO declarou em `pipeline.settings.fields` (#2297).
    *
@@ -462,9 +499,14 @@ export const crmCreateLead: McpToolDefinition<typeof createInputShape> = {
       stage_id: input.stage_id,
       referencia_externa: input.referencia_externa,
     };
-    const completo = await completarDestinoDoNegocio(ctx.supabase, ctx.organizationId, destinoArgs, {
-      turnoComContato: !!ctx.contatoDoTurno,
-    });
+    const completo = await completarDestinoDoNegocio(
+      ctx.supabase,
+      ctx.organizationId,
+      destinoArgs,
+      {
+        turnoComContato: !!ctx.contatoDoTurno,
+      },
+    );
     if (!completo.ok) return completo.resposta;
     const pipelineId = destinoArgs.pipeline_id as string;
     const stageId = destinoArgs.stage_id as string;
@@ -638,7 +680,8 @@ const updateInputShape = {
    * monta `{...rest}` a partir DESTE shape, e `z.object` descarta chave que não
    * declarou, o valor morria antes de chegar ao schema que o aceitaria.
    *
-   * Efeito da ausência: o produto deixa criar até 50 campos por funil, desenha
+   * Efeito da ausência: o produto deixa criar até `MAX_CAMPOS_DO_NEGOCIO`
+   * campos por funil, desenha
    * todos na ficha do lead — e nenhum agente conseguia preencher um. Quem
    * modelou o funil no vocabulário do próprio nicho recebia a IA como leitora,
    * nunca como escrivã.
@@ -664,7 +707,11 @@ export const crmUpdateLead: McpToolDefinition<typeof updateInputShape> = {
     // dinheiro em código, o degrau 2 pergunta ao Jev o que sobrou, e o que o
     // cliente não disse volta como ERRO DE ENSINO para o modelo, com os outros
     // campos da mesma chamada seguindo gravando (`lib/mcp/conferencia-de-campos`).
-    const conferencia = await conferirCamposPersonalizados(ctx, { leadId: lead_id }, parsed.custom_fields);
+    const conferencia = await conferirCamposPersonalizados(
+      ctx,
+      { leadId: lead_id },
+      parsed.custom_fields,
+    );
     const lead = await updateLeadHandler(
       ctx.supabase,
       {
@@ -754,7 +801,6 @@ export const crmMoveLeadStage: McpToolDefinition<typeof moveInputShape> = {
   },
 };
 
-
 // ---------------------------------------------------------------------------
 // retomar como novo negócio (issue #1538)
 // ---------------------------------------------------------------------------
@@ -821,7 +867,9 @@ const camposDoDocumentoShape = {
           .string()
           .max(500)
           .optional()
-          .describe("O trecho do documento de onde o valor veio. SEM trecho a proposta é recusada."),
+          .describe(
+            "O trecho do documento de onde o valor veio. SEM trecho a proposta é recusada.",
+          ),
       }),
     )
     .min(1)
@@ -865,7 +913,11 @@ export const crmProposeLeadFieldsFromDocument: McpToolDefinition<typeof camposDo
     const r = await proporCamposDoNegocio(ctx.supabase, {
       organizationId: ctx.organizationId,
       leadId: input.lead_id,
-      campos: input.campos.map((c) => ({ campo: c.campo, valor: c.valor, trecho: c.trecho ?? null })),
+      campos: input.campos.map((c) => ({
+        campo: c.campo,
+        valor: c.valor,
+        trecho: c.trecho ?? null,
+      })),
       attachmentId: input.attachment_id ?? null,
       // ⚠️ `agent_id`, NUNCA `actor.id` — a coluna tem FK para `ai_agents`, e o
       // id do run/token quebraria o INSERT (a mesma decisão da proposta de
@@ -943,8 +995,9 @@ export const crmListLeadAttachments: McpToolDefinition<typeof listarAnexosInputS
   description:
     "Lista os DOCUMENTOS ANEXADOS a um negócio: id, nome do arquivo, tipo, tamanho e data. " +
     "É o primeiro passo quando o dado que o cliente pede está num documento (apólice, voucher, " +
-    "bilhete, confirmação de hotel): use o id devolvido em crm_get_lead_attachment para ler o " +
-    "conteúdo e depois registrar os valores com crm_propose_lead_fields_from_document. " +
+    "bilhete, confirmação de hotel, contrato, foto de documento): use o id devolvido em " +
+    "crm_get_lead_attachment para ler o conteúdo e depois registrar os valores com " +
+    "crm_propose_lead_fields_from_document. " +
     "Só enxerga anexos de negócio desta conta; em conversa de atendimento, só do negócio deste cliente.",
   inputSchema: listarAnexosInputShape,
   category: "read",
@@ -975,13 +1028,19 @@ const lerAnexoInputShape = {
 export const crmGetLeadAttachment: McpToolDefinition<typeof lerAnexoInputShape> = {
   name: "crm_get_lead_attachment",
   description:
-    "Lê o CONTEÚDO de um documento anexado ao negócio (o id vem de crm_list_lead_attachments) e devolve o " +
-    "texto extraído, para você tirar dali os valores do card. Documentos que são PDF com texto são lidos " +
-    `até ${TETO_DE_CARACTERES_DO_ANEXO / 1000}k caracteres por chamada — o que passar volta parcial, com o motivo. ` +
+    "Lê um documento anexado ao negócio (o id vem de crm_list_lead_attachments) e devolve duas coisas: " +
+    "o TEXTO extraído, para você tirar dali os valores do card, e uma `url_assinada` do arquivo, para " +
+    "entregar o documento a alguém. " +
+    "Use quando o pedido envolve o arquivo em si (voucher, contrato, foto de documento de identidade, " +
+    "apólice, comprovante): a url_assinada abre em qualquer navegador e EXPIRA em " +
+    `${VALIDADE_DA_URL_ASSINADA_DO_ANEXO_S / 60} minutos — nunca é link permanente, então não prometa ` +
+    "que ele vale amanhã e não o guarde como se fosse o endereço do arquivo; se expirar, chame de novo. " +
+    "Documentos que são PDF com texto são lidos até " +
+    `${TETO_DE_CARACTERES_DO_ANEXO / 1000}k caracteres por chamada — o que passar volta parcial, com o motivo. ` +
     `Arquivo maior que ${TETO_DE_BYTES_DO_ANEXO / (1024 * 1024)} MB é recusado. IMAGEM e binário NÃO são transcritos nem ` +
-    "viram base64: a resposta traz conteudo vazio, legivel_como_texto=false e o motivo — nesse caso peça o dado a " +
-    "uma pessoa e nunca invente o que o arquivo diria. Depois de ler, registre os valores com " +
-    "crm_propose_lead_fields_from_document (que NÃO grava o card: a equipe confere).",
+    "viram base64: a resposta traz conteudo vazio, legivel_como_texto=false e o motivo — nesse caso mande a " +
+    "url_assinada a uma pessoa e use só o que ela confirmar, nunca invente o que o arquivo diria. Depois de ler, " +
+    "registre os valores com crm_propose_lead_fields_from_document (que NÃO grava o card: a equipe confere).",
   inputSchema: lerAnexoInputShape,
   category: "read",
   requiresRole: "agent",
@@ -999,5 +1058,93 @@ export const crmGetLeadAttachment: McpToolDefinition<typeof lerAnexoInputShape> 
     if (!r.ok) return recusaDeAnexoComoResultado(r);
 
     return { anexo: r.anexo };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// crm_link_contact_to_lead — as outras pessoas do negócio (#1506 F3)
+// ---------------------------------------------------------------------------
+
+/**
+ * A ferramenta que faltava para o MCP ESCREVER o vínculo de pessoa: até aqui o
+ * agente lia o negócio e não enxergava (nem ligava) quem mais participa dele.
+ *
+ * Ela usa o MESMO módulo da rota (`lib/leads/contatos-relacionados`), e é isso
+ * que garante que as três defesas da F1/#3083 valham também por este caminho:
+ * contato de outra organização é recusado sem gravar, o contato principal não
+ * vira participante de si mesmo, e a lápide/anonimização continuam resolvidas
+ * na leitura que a ferramenta irmã devolve. A trilha é a mesma
+ * (`lead.participant_added` / `lead.participant_removed`, papel só como
+ * "havia papel").
+ *
+ * O `papel` é texto livre de 40 caracteres, como na tela: "responsável
+ * financeiro", "pagante", "passageiro". O contrato não valida o SIGNIFICADO —
+ * quem atende escreve o que faz sentido para o negócio dele.
+ */
+const vincularContatoInputShape = {
+  lead_id: z.string().uuid().describe("O negócio que recebe (ou perde) o participante."),
+  contact_id: z
+    .string()
+    .uuid()
+    .describe(
+      "A pessoa a vincular/desvincular. O contato principal do negócio é recusado: ele já é a pessoa do card.",
+    ),
+  acao: z
+    .enum(["vincular", "desligar"])
+    .optional()
+    .describe("vincular (padrão) adiciona ou atualiza o papel; desligar remove o vínculo."),
+  papel: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .describe(
+      "Texto livre e curto (até 40 caracteres) que diz o que a pessoa é no negócio. Só vale ao vincular; omitir ou mandar em branco limpa o papel.",
+    ),
+};
+
+export const crmLinkContactToLead: McpToolDefinition<typeof vincularContatoInputShape> = {
+  name: "crm_link_contact_to_lead",
+  description:
+    "Vincula OUTRA pessoa (contato) a um negócio, com um papel de texto livre — ou desvincula com acao=desligar. " +
+    "Use quando o cliente citar alguém que participa do negócio (o responsável financeiro, o passageiro, quem paga). " +
+    "Vincular de novo o mesmo contato ATUALIZA o papel, não duplica. O contato principal do negócio é recusado: ele já é a pessoa do card. " +
+    "Só alcança contato da mesma conta, e em conversa de atendimento o negócio precisa ser deste cliente. Nunca invente o contact_id: use um id que você já recebeu.",
+  inputSchema: vincularContatoInputShape,
+  category: "write",
+  requiresRole: "agent",
+  requiresScope: "mcp:write",
+  handler: async (input, ctx) => {
+    // Contato pessoal está fora da operação, como em toda leitura/escrita de
+    // negócio — a mesma porta, antes de qualquer escrita.
+    const pessoal = await recusaSeLeadDePessoal(ctx, input.lead_id);
+    if (pessoal) return pessoal;
+
+    const acao = input.acao ?? "vincular";
+    const contexto = {
+      organizationId: ctx.organizationId,
+      leadId: input.lead_id,
+      contactId: input.contact_id,
+      papel: acao === "desligar" ? null : (input.papel ?? null),
+      requestId: ctx.requestId,
+      actorUserId: ctx.actor.type === "user" ? (ctx.actor.id as string) : null,
+      actorApiTokenId: ctx.apiTokenId ?? null,
+    };
+    const r =
+      acao === "desligar"
+        ? await desligarContatoDoNegocio(ctx.supabase, contexto)
+        : await ligarContatoAoNegocio(ctx.supabase, contexto);
+    if (!r.ok) {
+      // Recusa NOMEADA, nunca um 500 genérico: o agente precisa saber se errou
+      // o id, se o contato é de outra conta, se é o principal ou se já existia.
+      return { erro: { codigo: r.codigo, mensagem: r.mensagem } };
+    }
+
+    return {
+      lead_id: input.lead_id,
+      contact_id: r.contact_id,
+      papel: r.papel,
+      acao,
+    };
   },
 };

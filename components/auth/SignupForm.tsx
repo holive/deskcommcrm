@@ -12,6 +12,7 @@ import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
 import {
   signupSchema,
   signupComConviteSchema,
+  SENHA_LONGA_DEMAIS,
   type SignupInput,
   type SignupComConviteInput,
 } from "@/lib/auth/schemas";
@@ -129,16 +130,15 @@ export function SignupForm({
       if (res.error === "rate_limited") {
         setServerError(t("Muitas tentativas. Aguarde alguns minutos."));
       } else if (res.error === "validation_error") {
-        // As recusas do plano dizem o que fazer: "confira os campos" não diz.
+        // As recusas do plano e da senha dizem o que corrigir: "confira os campos" não diz.
         const recusaDoPlano = (res.details?.cobranca_plan_id as string[] | undefined)?.[0];
+        const recusaDaSenha = (res.details?.password as string[] | undefined)?.[0];
         setServerError(
-          t(
-            recusaDoPlano === "plano_indisponivel"
-              ? "Esse plano não está mais disponível. Recarregue a página e escolha outro."
-              : recusaDoPlano === "plano_obrigatorio"
-                ? "Não foi possível carregar os planos agora. Recarregue a página e escolha um plano."
-                : "Dados inválidos. Confira os campos.",
-          ),
+          recusaDoPlano === "plano_indisponivel"
+            ? t("Esse plano não está mais disponível. Recarregue a página e escolha outro.")
+            : recusaDoPlano === "plano_obrigatorio"
+              ? t("Não foi possível carregar os planos agora. Recarregue a página e escolha um plano.")
+              : recusaDaSenha ?? t("Dados inválidos. Confira os campos."),
         );
       } else if (res.error === "conta_ja_existe" && convite) {
         // Ramo próprio porque o `else` mandava "Tente novamente" — e tentar de
@@ -147,6 +147,11 @@ export function SignupForm({
         // não na tela inicial (que, para quem foi revogado, é a tela de acesso
         // revogado, com um botão Sair e mais nada).
         setContaExistente(true);
+      } else if (res.error === "password_too_long") {
+        // O GoTrue recusou por tamanho depois do schema (defesa em
+        // profundidade): a frase é a mesma do erro de campo, em vez do
+        // "Tente novamente" que nunca ia funcionar.
+        setServerError(t(SENHA_LONGA_DEMAIS));
       } else if (res.error === "somente_convite") {
         // Ramo próprio porque o `else` diria "Tente novamente", e aqui tentar
         // de novo nunca vai funcionar — é política, não falha transitória.
